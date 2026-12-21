@@ -1,4 +1,6 @@
 """StaffSync: employees, attendance and leave."""
+import hmac
+import os
 from datetime import date
 
 import streamlit as st
@@ -6,6 +8,31 @@ import streamlit as st
 import db
 
 st.set_page_config(page_title="StaffSync", page_icon="🗂️")
+
+
+def require_login():
+    """Stop the page until the admin password has been entered."""
+    if st.session_state.get("admin"):
+        if st.sidebar.button("Log out"):
+            st.session_state.clear()
+            st.rerun()
+        return
+    st.title("StaffSync")
+    expected = os.environ.get("STAFFSYNC_PASSWORD", "")
+    if not expected:
+        st.error("Set the STAFFSYNC_PASSWORD environment variable, then restart the app.")
+        st.stop()
+    with st.form("login"):
+        password = st.text_input("Admin password", type="password")
+        if st.form_submit_button("Log in"):
+            if hmac.compare_digest(password.encode(), expected.encode()):
+                st.session_state["admin"] = True
+                st.rerun()
+            st.error("Wrong password.")
+    st.stop()
+
+
+require_login()
 db.init()
 st.title("StaffSync")
 page = st.sidebar.radio("Go to", ["Overview", "Employees", "Attendance", "Leave"])
